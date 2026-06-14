@@ -1,0 +1,1209 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Azot Döngüsü Hafıza Modeli</title>
+<style>
+/* ============================ TEMEL ============================ */
+*{margin:0;padding:0;box-sizing:border-box;}
+/* dokunmatik: sürüklenebilir ögelerde sayfa kaymasını engelle (mobil/tablet) */
+.yerKart,.kavram,.etiketBox,#model-canvas,#ok-svg,#ok-svg path,.modKart,.btn{touch-action:none;}
+:root{ --metin:#243b53; --cam:rgba(255,255,255,0.55); --golge:0 10px 28px rgba(60,90,130,0.22); }
+html,body{height:100%;font-family:"Segoe UI","Trebuchet MS",sans-serif;color:var(--metin);
+  background:linear-gradient(135deg,#dff3ff 0%,#eafff0 50%,#f4ecff 100%);overflow:hidden;}
+#sahne{position:relative;width:100vw;height:100vh;}
+.ekran{position:absolute;inset:0;display:none;flex-direction:column;}
+.ekran.aktif{display:flex;animation:fade .4s ease;}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.cam{background:var(--cam);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.6);border-radius:18px;box-shadow:var(--golge);}
+h1{font-size:clamp(22px,3.6vw,44px);text-align:center;background:linear-gradient(90deg,#3a7bd5,#3fb98c,#9b59f0);
+  -webkit-background-clip:text;background-clip:text;color:transparent;}
+.btn{cursor:pointer;border:none;border-radius:12px;padding:10px 18px;font-size:14px;font-weight:700;color:#fff;margin:4px;
+  background:linear-gradient(135deg,#4aa3f0,#43c98f);box-shadow:0 6px 14px rgba(60,130,180,.3);transition:transform .15s,box-shadow .15s;}
+.btn:hover{transform:translateY(-2px);box-shadow:0 12px 20px rgba(60,130,180,.42);}
+.btn.mor{background:linear-gradient(135deg,#b89bf0,#8f7be0);}
+.btn.gri{background:linear-gradient(135deg,#9fb3c8,#7d93aa);}
+.btn.sari{background:linear-gradient(135deg,#ffd76a,#f5b942);color:#6a4d05;}
+.btn.kucuk{padding:13px 14px;font-size:16px;width:100%;margin:5px 0;text-align:center;}
+.btn.aktifMod{outline:3px solid #ffd76a;box-shadow:0 0 0 4px rgba(255,215,106,.45);transform:scale(1.02);}
+.btn:disabled{opacity:.4;cursor:not-allowed;transform:none;}
+
+/* ============================ GİRİŞ ============================ */
+#giris{align-items:center;justify-content:center;}
+#giris .kutu{padding:5vh 4vw;max-width:860px;text-align:center;}
+.alt{font-size:clamp(15px,2vw,20px);color:#456;margin-top:12px;max-width:720px;}
+.atomBadge{width:96px;height:96px;border-radius:50%;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;
+  font-size:28px;font-weight:800;color:#fff;background:radial-gradient(circle at 35% 30%,#7fe0d0,#3a8fd6);
+  box-shadow:0 14px 30px rgba(60,140,200,.5),inset 0 -8px 16px rgba(0,0,0,.15);animation:yuz 3s ease-in-out infinite;}
+@keyframes yuz{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+.modKart{display:inline-block;width:180px;margin:6px;padding:16px 12px;border-radius:14px;cursor:pointer;
+  background:rgba(255,255,255,.6);box-shadow:var(--golge);font-weight:700;font-size:14px;transition:.15s;text-align:center;vertical-align:top;}
+.modKart:hover{transform:translateY(-4px);}
+.modKart .me{font-size:30px;display:block;margin-bottom:6px;}
+.modKart small{display:block;font-weight:500;color:#678;margin-top:4px;font-size:12px;}
+.modKart.sec{outline:3px solid #43c98f;}
+.kucukUyari{font-size:13px;color:#789;margin-top:14px;}
+
+/* ============================ ÜST BAR ============================ */
+#ustBar{height:46px;display:flex;align-items:center;gap:8px;padding:0 12px;margin:6px 6px 0;}
+#ustBar .marka{font-weight:800;font-size:15px;background:linear-gradient(90deg,#3a7bd5,#3fb98c);-webkit-background-clip:text;background-clip:text;color:transparent;white-space:nowrap;}
+.rozet{font-size:12px;font-weight:700;padding:5px 10px;border-radius:10px;background:rgba(255,255,255,.5);white-space:nowrap;}
+.rozet b{color:#2a7bd0;}
+#ustBar .esnek{flex:1;}
+#modRozet{background:linear-gradient(135deg,#ffe08a,#ffd76a);color:#7a5c10;}
+
+/* ============================ DÜZEN ============================ */
+#kur{padding:5px;}
+#kurGrid{flex:1;display:grid;grid-template-columns:250px 1fr 240px;gap:10px;height:100%;min-height:0;}
+.panel{padding:14px;display:flex;flex-direction:column;min-height:0;}
+.panel h3{font-size:17px;color:#2a6fb0;margin:6px 0;}
+.panel .scroll{overflow-y:auto;flex:1;padding-right:3px;}
+.kavram{cursor:grab;margin:9px 0;padding:15px 14px;border-radius:14px;font-size:20px;font-weight:700;color:#fff;
+  box-shadow:0 6px 14px rgba(50,90,140,.3);transform:perspective(500px) rotateX(3deg);transition:.12s;display:flex;align-items:center;gap:10px;line-height:1.25;}
+.kavram:hover{transform:perspective(500px) rotateX(0) translateY(-3px) scale(1.03);box-shadow:0 12px 22px rgba(50,90,140,.4);}
+.kavram:active{cursor:grabbing;}
+.kavram.kullanildi{opacity:.3;pointer-events:none;}
+.kavram .nokta{width:14px;height:14px;border-radius:50%;background:rgba(255,255,255,.85);flex:0 0 auto;}
+
+/* ============================ SAHNE ============================ */
+#canvasWrap{position:relative;overflow:hidden;border-radius:16px;min-height:0;box-shadow:var(--golge);}
+#model-canvas{position:absolute;left:0;top:0;width:100%;height:100%;border-radius:16px;overflow:hidden;
+  background:linear-gradient(180deg,#bfe6ff 0%,#dcf3ff 24%,#ecfaf1 42%,#dff0cf 52%,#ebe0ba 68%,#d8b483 84%,#bb9460 100%);}
+.gunes{display:none;}
+/* hayalet bölgeler — yalnızca çok hafif başlık kılavuzu */
+.ghostZone{position:absolute;z-index:1;border-radius:16px;display:flex;align-items:flex-start;padding:8px 12px;pointer-events:none;
+  font-size:13px;font-weight:800;letter-spacing:.4px;color:rgba(40,60,80,.3);background:transparent !important;}
+/* ===== EKOSİSTEM SAHNESİ (kod ile çizilmiş organizmalar) ===== */
+#sahneKat{position:absolute;inset:0;z-index:1;pointer-events:none;}
+#sahneKat.gizli{display:none;}
+.soilBand{position:absolute;left:0;right:0;bottom:0;height:24%;
+  background:linear-gradient(180deg,rgba(150,110,70,0) 0%,rgba(150,110,70,.28) 30%,rgba(120,85,52,.45) 100%);}
+.org{position:absolute;display:flex;flex-direction:column;align-items:center;line-height:1;}
+.org .di{filter:drop-shadow(0 6px 8px rgba(0,0,0,.22));}
+.org .cap{margin-top:3px;font-size:13px;font-weight:800;color:rgba(35,55,75,.62);text-shadow:0 1px 2px rgba(255,255,255,.7);white-space:nowrap;}
+.n2mol{position:absolute;width:30px;height:14px;z-index:1;}
+.n2mol::before,.n2mol::after{content:"";position:absolute;top:1px;width:12px;height:12px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#9cd0ff,#2f6fd0);box-shadow:0 2px 4px rgba(0,0,0,.2);}
+.n2mol::before{left:0;} .n2mol::after{left:9px;}
+.dekor{display:none;}
+.bulutDekor{animation:suz 9s ease-in-out infinite;}
+@keyframes suz{0%,100%{transform:translateX(0)}50%{transform:translateX(14px)}}
+/* hayalet silüet */
+.siluet{position:absolute;z-index:2;width:120px;height:38px;border-radius:11px;border:2px dashed rgba(80,120,160,.4);
+  background:rgba(255,255,255,.18);pointer-events:none;display:none;}
+.siluet.gor{display:block;}
+/* SVG oklar */
+#ok-svg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;z-index:4;pointer-events:none;transition:filter .3s;}
+#ok-svg.demoGlow{filter:drop-shadow(0 0 6px rgba(120,224,208,.9));}
+#ok-svg path.govde{pointer-events:stroke;cursor:pointer;stroke-width:6;}
+#ok-svg path.govde:hover{stroke-width:9;}
+/* görünmez geniş tıklama alanı için yardımcı */
+#ok-svg path.tik{stroke:transparent;stroke-width:22;fill:none;pointer-events:stroke;cursor:pointer;}
+/* kartlar */
+.yerKart{position:absolute;cursor:grab;padding:14px 16px;border-radius:14px;font-size:21px;font-weight:700;color:#fff;
+  box-shadow:0 9px 20px rgba(40,80,140,.42);transform:perspective(600px) rotateX(3deg);z-index:6;width:210px;text-align:center;line-height:1.25;border:3px solid rgba(255,255,255,.4);transition:box-shadow .15s,transform .15s;}
+.yerKart:active{cursor:grabbing;}
+.yerKart:hover{transform:perspective(600px) rotateX(0) scale(1.04);box-shadow:0 16px 30px rgba(40,80,140,.5);}
+.yerKart.sec{border-color:#36e0ff;box-shadow:0 0 0 5px rgba(54,224,255,.55),0 0 26px rgba(54,224,255,.8);}
+.yerKart.hedefVurgu{border-color:#aef;box-shadow:0 0 0 4px rgba(120,224,208,.7),0 0 22px rgba(120,224,208,.7);}
+.yerKart.pulse{animation:pulse 1.4s ease-in-out infinite;}
+@keyframes pulse{0%,100%{transform:perspective(500px) rotateX(3deg) scale(1)}50%{transform:perspective(500px) rotateX(3deg) scale(1.06)}}
+.yerKart.iyiFlash{animation:iyiF .8s;}
+.yerKart.kotuFlash{animation:kotuF .8s;}
+@keyframes iyiF{0%,100%{box-shadow:0 7px 16px rgba(40,80,140,.4)}50%{box-shadow:0 0 0 5px rgba(76,200,120,.7)}}
+@keyframes kotuF{0%,100%{box-shadow:0 7px 16px rgba(40,80,140,.4)}50%{box-shadow:0 0 0 5px rgba(240,160,60,.8)}}
+.yerKart.kondu{animation:kon .35s ease;}
+@keyframes kon{0%{transform:scale(.6);opacity:.4}100%{transform:perspective(500px) rotateX(3deg) scale(1);opacity:1}}
+.yerKart .sil{position:absolute;top:-11px;right:-11px;width:26px;height:26px;border-radius:50%;background:#e05a5a;color:#fff;font-size:17px;line-height:26px;text-align:center;display:none;box-shadow:0 3px 8px rgba(0,0,0,.3);}
+/* kılavuz (scaffolding) kartları */
+.yerKart.kilavuzKart{box-shadow:0 0 0 3px rgba(74,163,240,.55),0 0 22px rgba(74,163,240,.6);animation:kilavuzNabiz 2.2s ease-in-out infinite;}
+@keyframes kilavuzNabiz{0%,100%{box-shadow:0 0 0 3px rgba(74,163,240,.5),0 0 16px rgba(74,163,240,.45)}50%{box-shadow:0 0 0 4px rgba(74,163,240,.7),0 0 26px rgba(74,163,240,.75)}}
+.yerKart.kilavuzKart .sil{display:none !important;}
+.yerKart.kilit{cursor:default;}
+.kilavuzBadge{position:absolute;top:-12px;left:-8px;background:linear-gradient(135deg,#4aa3f0,#2f7fd0);color:#fff;
+  font-size:11px;font-weight:800;padding:2px 8px;border-radius:9px;box-shadow:0 3px 8px rgba(0,0,0,.25);letter-spacing:.3px;}
+.yerKart:hover .sil{display:block;cursor:pointer;}
+
+/* demo banner */
+#demoBanner{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:30;display:none;align-items:center;gap:14px;
+  padding:10px 22px;border-radius:14px;background:rgba(20,40,70,.82);color:#fff;font-size:16px;font-weight:700;box-shadow:0 8px 22px rgba(0,0,0,.3);}
+#demoBanner.gor{display:flex;}
+#demoSay{font-size:30px;font-weight:800;color:#7fe0d0;min-width:30px;text-align:center;}
+
+/* analiz overlay */
+#analiz{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;z-index:60;background:rgba(20,40,70,.7);backdrop-filter:blur(6px);color:#fff;}
+#analiz.goster{display:flex;animation:fade .3s;}
+#analizAdim{font-size:22px;font-weight:700;margin-top:18px;min-height:30px;}
+#geriSay{font-size:90px;font-weight:800;color:#7fe0d0;text-shadow:0 0 30px rgba(127,224,208,.7);}
+.tarayici{width:110px;height:110px;border:6px solid rgba(255,255,255,.25);border-top-color:#7fe0d0;border-radius:50%;animation:don 1s linear infinite;}
+@keyframes don{to{transform:rotate(360deg)}}
+
+/* sağ panel */
+#sagPanel{gap:1px;}
+#ileriArac{display:none;}
+#ileriArac.gor{display:block;}
+#verSelect{width:100%;padding:6px;border-radius:8px;font-size:12px;margin:3px 0;border:1px solid rgba(120,150,180,.4);}
+.satir2{display:flex;gap:4px;} .satir2 .btn{flex:1;margin:3px 0;}
+.toggleSatir{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:#456;margin:5px 0;padding:0 2px;}
+
+/* ok menüsü */
+#okMenu{position:absolute;z-index:70;display:none;flex-direction:column;padding:6px;min-width:150px;}
+#okMenu button{background:none;border:none;text-align:left;padding:7px 9px;border-radius:8px;font-size:13px;cursor:pointer;color:#234;font-weight:600;}
+#okMenu button:hover{background:rgba(74,163,240,.18);}
+
+/* modal */
+.modalArka{position:absolute;inset:0;background:rgba(40,60,90,.4);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;z-index:50;}
+.modalArka.goster{display:flex;animation:fade .3s;}
+.modal{max-width:760px;width:92%;max-height:90vh;overflow-y:auto;padding:22px;text-align:center;}
+.skorBuyuk{font-size:48px;font-weight:800;color:#2a7bd0;margin:2px 0;}
+.yildizlar{font-size:40px;letter-spacing:6px;margin:4px 0;}
+.duzey{font-size:19px;font-weight:700;margin-bottom:8px;}
+.istatGrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:10px 0;}
+.istat{padding:8px;border-radius:11px;background:rgba(255,255,255,.55);font-size:12px;}
+.istat b{display:block;font-size:19px;color:#2a7bd0;}
+.barDis{height:13px;border-radius:8px;background:rgba(255,255,255,.5);overflow:hidden;margin:8px 0;}
+.barIc{height:100%;border-radius:8px;background:linear-gradient(90deg,#4aa3f0,#43c98f);width:0;transition:width .8s;}
+.donutList{text-align:left;margin-top:6px;}
+.donutList .d{padding:7px 11px;margin:5px 0;border-radius:9px;font-size:13px;line-height:1.4;}
+.d.iyi{background:rgba(120,220,150,.35);border-left:4px solid #3caf6f;}
+.d.uyari{background:rgba(255,210,120,.35);border-left:4px solid #e0a83a;}
+.d.kotu{background:rgba(255,140,140,.3);border-left:4px solid #e05a5a;}
+.kiyas{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:left;margin-top:8px;}
+.kiyas .col{padding:10px;border-radius:12px;font-size:12.5px;line-height:1.7;}
+.kiyas .ogrenci{background:rgba(74,163,240,.14);border:2px solid #4aa3f0;}
+.kiyas .bilim{background:rgba(67,201,143,.14);border:2px solid #43c98f;}
+.ogrAkis{text-align:left;font-size:13.5px;line-height:1.9;}
+.ogrAkis span{font-weight:700;color:#2a6fb0;}
+
+/* toast */
+#toast{position:absolute;bottom:14px;left:50%;transform:translateX(-50%) translateY(20px);background:rgba(40,60,90,.92);color:#fff;
+  padding:10px 18px;border-radius:11px;font-size:13.5px;font-weight:600;z-index:80;opacity:0;transition:.3s;pointer-events:none;max-width:80%;text-align:center;}
+#toast.goster{opacity:1;transform:translateX(-50%) translateY(0);}
+#toast.iyi{background:rgba(40,140,80,.92);} #toast.kotu{background:rgba(200,120,30,.95);}
+
+/* ============ BÖLÜM 4: ETİKETLEME ============ */
+#model-canvas.etiketMod .ghostZone,
+#model-canvas.etiketMod #sahneKat,
+#model-canvas.etiketMod .dekor,
+#model-canvas.etiketMod .siluet{display:none;}
+.edekor{position:absolute;z-index:2;pointer-events:none;}
+.edekor.emoji{filter:drop-shadow(0 5px 7px rgba(0,0,0,.25));}
+.n2dot{position:absolute;z-index:2;pointer-events:none;font-weight:800;color:#3a7bd5;font-size:13px;opacity:.85;letter-spacing:1px;}
+.etiketBox{position:absolute;width:210px;min-height:56px;border:3px solid #2a4a6a;border-radius:14px;background:rgba(255,255,255,.96);
+  z-index:6;display:flex;align-items:center;justify-content:center;text-align:center;font-size:18px;font-weight:700;color:#234;
+  box-shadow:0 6px 14px rgba(0,0,0,.2);transition:.18s;padding:6px 8px;line-height:1.25;}
+.etiketBox.over{border-color:#36e0ff;box-shadow:0 0 0 4px rgba(54,224,255,.45),0 8px 18px rgba(0,0,0,.2);transform:scale(1.04);}
+.etiketBox.dogru{background:linear-gradient(135deg,#bdf0cd,#86e0a0);border-color:#2a9d5a;color:#15502e;animation:kon .35s;}
+.etiketBox.yanlisFlash{animation:kotuF .5s;border-color:#e05a5a;}
+#etiketBilgi{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:25;padding:8px 18px;border-radius:12px;
+  background:rgba(20,40,70,.82);color:#fff;font-size:14px;font-weight:700;box-shadow:0 6px 16px rgba(0,0,0,.25);display:none;}
+#etiketBilgi.gor{display:block;}
+#ok-svg path.sabit{stroke:#34495e;stroke-width:4;fill:none;}
+/* zoom / görünüm */
+#zoomBar{position:absolute;bottom:20px;right:262px;z-index:35;display:flex;gap:6px;align-items:center;
+  padding:6px 8px;border-radius:14px;background:rgba(255,255,255,.7);backdrop-filter:blur(8px);box-shadow:0 6px 16px rgba(0,0,0,.18);}
+#zoomBar button{width:38px;height:38px;border:none;border-radius:10px;background:linear-gradient(135deg,#4aa3f0,#43c98f);color:#fff;
+  font-size:18px;font-weight:800;cursor:pointer;box-shadow:0 4px 10px rgba(60,130,180,.3);}
+#zoomBar button:hover{transform:translateY(-2px);}
+#zoomBar .z{font-size:13px;font-weight:700;color:#345;min-width:42px;text-align:center;}
+#model-canvas{transform-origin:0 0;transition:transform .15s ease;}
+</style>
+</head>
+<body>
+<div id="sahne">
+
+  <!-- ============ GİRİŞ ============ -->
+  <div id="giris" class="ekran aktif">
+    <div class="cam kutu">
+      <div class="atomBadge">N₂</div>
+      <h1>Azot Döngüsü Hafıza Modeli</h1>
+      <p class="alt">Önce doğru modeli birkaç saniye incele. Sonra model kaybolur ve sen onu <b>hafızandan</b> yeniden kurarsın!</p>
+      <p class="alt" style="margin-top:16px;font-weight:700;color:#345;">Seviye seç:</p>
+      <div>
+        <div class="modKart sec" data-lvl="0"><span class="me">🌱</span>Seviye 1 — Temel<small>10 kart • 5 sn inceleme</small></div>
+        <div class="modKart" data-lvl="1"><span class="me">🌿</span>Seviye 2 — Orta<small>13 kart • 7 sn inceleme</small></div>
+        <div class="modKart" data-lvl="2"><span class="me">🌳</span>Seviye 3 — Uzman<small>15 kart • 10 sn inceleme</small></div>
+        <div class="modKart" data-lvl="3"><span class="me">🏷️</span>Bölüm 4 — Etiketleme<small>Boş kutuları doğru kavramla doldur</small></div>
+      </div>
+      <button class="btn" style="margin-top:18px;font-size:16px;padding:13px 30px;" onclick="oyunaBasla()">Oyuna Başla</button>
+      <p class="kucukUyari">10. Sınıf Biyoloji • Azot Döngüsü</p>
+    </div>
+  </div>
+
+  <!-- ============ MODEL KURMA ============ -->
+  <div id="kur" class="ekran">
+    <div class="cam" id="ustBar">
+      <span class="marka">⚛️ Azot Döngüsü Hafıza Modeli</span>
+      <span class="esnek"></span>
+      <span class="rozet">Seviye: <b id="rLvl">1</b></span>
+      <span class="rozet">Kart: <b id="rKart">0</b></span>
+      <span class="rozet">Ok: <b id="rOk">0</b></span>
+      <span class="rozet" id="modRozet">Mod: Ok Çiz</span>
+    </div>
+
+    <div id="kurGrid">
+      <!-- SOL -->
+      <div class="cam panel" id="solPanel">
+        <h3>🧩 Kavram Kartları</h3>
+        <p style="font-size:11px;color:#678;margin-bottom:4px;">Kartı sahneye sürükle.</p>
+        <div class="scroll" id="kavramListe"></div>
+      </div>
+
+      <!-- ORTA -->
+      <div id="canvasWrap">
+      <div id="model-canvas">
+        <div class="gunes"></div>
+        <!-- hayalet bölgeler -->
+        <div class="ghostZone" style="left:2%;top:1%;width:96%;height:14%;background:rgba(120,180,240,.12);">ATMOSFER</div>
+        <div class="ghostZone" style="left:30%;top:40%;width:40%;height:28%;background:rgba(120,200,120,.1);">BİTKİ / CANLILAR</div>
+        <div class="ghostZone" style="left:2%;top:70%;width:96%;height:28%;background:rgba(180,140,90,.14);">TOPRAK / AYRIŞTIRICILAR</div>
+        <!-- ===== EKOSİSTEM SAHNESİ (kod ile, büyük organizmalar) ===== -->
+        <div id="sahneKat">
+          <!-- toprak katmanı -->
+          <div class="soilBand"></div>
+          <!-- atmosfer: bulut + yıldırım + N₂ molekülleri -->
+          <div class="org bulutDekor" style="left:4%;top:2%"><span class="di" style="font-size:74px">☁️</span></div>
+          <div class="org" style="left:17%;top:2%"><span class="di" style="font-size:70px">🌩️</span><span class="cap">Yıldırım</span></div>
+          <span class="n2mol" style="left:30%;top:5%"></span><span class="n2mol" style="left:38%;top:11%"></span>
+          <span class="n2mol" style="left:52%;top:4%"></span><span class="n2mol" style="left:63%;top:10%"></span>
+          <span class="n2mol" style="left:72%;top:4%"></span><span class="n2mol" style="left:82%;top:9%"></span>
+          <span class="n2mol" style="left:90%;top:4%"></span><span class="n2mol" style="left:46%;top:14%"></span>
+          <!-- üreticiler -->
+          <div class="org" style="left:5%;top:30%"><span class="di" style="font-size:140px">🌳</span><span class="cap">Ağaç (kökleriyle)</span></div>
+          <div class="org" style="left:73%;top:40%"><span class="di" style="font-size:96px">🌾</span><span class="cap">Çimen / Bitki</span></div>
+          <div class="org" style="left:86%;top:56%"><span class="di" style="font-size:60px">🫘</span><span class="cap">Baklagil + Kök Nodülü</span></div>
+          <div class="org" style="left:80%;top:70%"><span class="di" style="font-size:44px">🦠</span><span class="cap">Azot bağlayıcı bakteri</span></div>
+          <!-- tüketiciler -->
+          <div class="org" style="left:5%;top:14%"><span class="di" style="font-size:72px">🦊</span><span class="cap">Etçil</span></div>
+          <div class="org" style="left:28%;top:26%"><span class="di" style="font-size:70px">🐇</span><span class="cap">Otçul</span></div>
+          <!-- ayrıştırıcılar + ölü madde -->
+          <div class="org" style="left:9%;top:74%"><span class="di" style="font-size:56px">🍄</span><span class="cap">Mantar</span></div>
+          <div class="org" style="left:19%;top:78%"><span class="di" style="font-size:48px">🪱</span><span class="cap">Solucan</span></div>
+          <div class="org" style="left:31%;top:76%"><span class="di" style="font-size:46px">🦠</span><span class="cap">Toprak bakterileri</span></div>
+          <div class="org" style="left:55%;top:72%"><span class="di" style="font-size:60px">🍂</span><span class="cap">Ölü yapraklar</span></div>
+        </div>
+        <!-- SVG -->
+        <svg id="ok-svg" xmlns="http://www.w3.org/2000/svg">
+          <defs><marker id="ah" markerWidth="20" markerHeight="16" refX="15" refY="6" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L16,6 L0,12 Z" fill="context-stroke"/></marker></defs>
+        </svg>
+        <div class="cam" id="okMenu"></div>
+        <div id="demoBanner"><span id="demoMsg"></span><span id="demoSay"></span></div>
+        <div id="etiketBilgi"></div>
+        <div id="analiz"><div class="tarayici" id="tarayici"></div><div id="geriSay"></div><div id="analizAdim"></div></div>
+      </div>
+      </div>
+
+      <!-- SAĞ -->
+      <div class="cam panel" id="sagPanel">
+        <div class="scroll">
+          <h3>🛠️ Araçlar</h3>
+          <button class="btn kucuk mor aktifMod" id="btnOk" onclick="modSec('ok')">➡️ Ok Çiz</button>
+          <button class="btn kucuk gri" id="btnTasi" onclick="modSec('tasi')">✋ Kart Taşı</button>
+          <button class="btn kucuk gri" id="btnSil" onclick="modSec('sil')">🗑️ Ok Sil</button>
+          <label class="toggleSatir"><input type="checkbox" id="kolayChk" checked onchange="kolayDegis()"> Kolay Bağlama Modu</label>
+          <div class="satir2">
+            <button class="btn kucuk gri" id="btnUndo" onclick="undo()">↩️ Geri</button>
+            <button class="btn kucuk gri" id="btnRedo" onclick="redo()">↪️ İleri</button>
+          </div>
+          <h3>📚 Öğrenme</h3>
+          <button class="btn kucuk sari" onclick="ipucuVer()">💡 İpucu</button>
+          <button class="btn kucuk mor" onclick="modeliTekrarGoster()">👁️ Modeli Tekrar Göster (-5)</button>
+          <button class="btn kucuk gri" onclick="kilavuzlariAc()">🔓 Kılavuzları Aç (-3)</button>
+          <h3>🎯 Bitiş</h3>
+          <button class="btn kucuk" onclick="degerlendir()">✅ Modelimi Değerlendir</button>
+          <button class="btn kucuk gri" onclick="herseyiSifirla()">♻️ Sıfırla</button>
+          <label class="toggleSatir"><input type="checkbox" id="ghostChk" onchange="siluetDegis()"> Hayalet İpucu (boş yerler)</label>
+          <h3>🔍 Görünüm</h3>
+          <div class="satir2">
+            <button class="btn kucuk gri" onclick="zoomDegis(0.15)">➕ Yakınlaş</button>
+            <button class="btn kucuk gri" onclick="zoomDegis(-0.15)">➖ Uzaklaş</button>
+          </div>
+          <button class="btn kucuk gri" onclick="zoomSifirla()">⤢ Ekrana Sığdır</button>
+          <label class="toggleSatir"><input type="checkbox" id="sahneChk" checked onchange="sahneDegis()"> Ekosistem Sahnesi</label>
+          <h3 style="cursor:pointer;" onclick="ileriAcKapa()">⚙️ Gelişmiş Araçlar ▾</h3>
+          <div id="ileriArac">
+            <select id="verSelect"></select>
+            <div class="satir2">
+              <button class="btn kucuk" onclick="versiyonKaydet()">💾 Kaydet</button>
+              <button class="btn kucuk gri" onclick="versiyonAc()">📂 Aç</button>
+            </div>
+            <button class="btn kucuk gri" onclick="versiyonSil()">❌ Versiyon Sil</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="zoomBar">
+      <button onclick="zoomDegis(-0.15)" title="Uzaklaş">−</button>
+      <span class="z" id="zoomVal">%100</span>
+      <button onclick="zoomDegis(0.15)" title="Yakınlaş">+</button>
+      <button onclick="zoomSifirla()" title="Ekrana Sığdır" style="font-size:15px;">⤢</button>
+    </div>
+    <div id="toast"></div>
+  </div>
+
+  <!-- ============ SONUÇ ============ -->
+  <div class="modalArka" id="sonucModal">
+    <div class="cam modal">
+      <h1 style="font-size:25px;">Model Değerlendirmesi</h1>
+      <div class="yildizlar" id="sYildiz"></div>
+      <div class="skorBuyuk" id="sPuan">%0</div>
+      <div class="barDis"><div class="barIc" id="sBar"></div></div>
+      <div class="duzey" id="sDuzey"></div>
+      <div class="rozet" style="display:inline-block;background:rgba(67,201,143,.2);margin-bottom:6px;">Bilimsel Modele Benzerlik: <b id="sBenzer">%0</b></div>
+      <div class="istatGrid">
+        <div class="istat"><b id="sDogru">0</b>Doğru Bağlantı</div>
+        <div class="istat"><b id="sEksik">0</b>Eksik Bağlantı</div>
+        <div class="istat"><b id="sHata">0</b>Yanlış Bağlantı</div>
+        <div class="istat"><b id="sKavram">0</b>Kullanılan Kart</div>
+        <div class="istat"><b id="sSurec">0</b>Tamam Süreç</div>
+        <div class="istat"><b id="sToplam">0</b>Toplam Puan</div>
+      </div>
+      <div class="donutList" id="sDonut"></div>
+      <div id="kiyasAlan" style="display:none;" class="kiyas">
+        <div class="col ogrenci"><h4>🔵 Senin Modelin</h4><div id="kiyasOgr"></div></div>
+        <div class="col bilim"><h4>🟢 Bilimsel Model</h4><div id="kiyasBilim"></div></div>
+      </div>
+      <div style="margin-top:14px;">
+        <button class="btn" onclick="modeliDuzenle()">✏️ Modeli Düzenle</button>
+        <button class="btn" onclick="degerlendir()">🔄 Yeniden Değerlendir</button>
+        <button class="btn mor" onclick="kiyasAcKapa()">🔍 Bilimsel Modeli Göster/Gizle</button>
+        <button class="btn gri" onclick="yenidenBasla()">♻️ Baştan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ ETİKETLEME SONUÇ ============ -->
+  <div class="modalArka" id="etiketSonuc">
+    <div class="cam modal">
+      <h1 style="font-size:25px;">🏷️ Etiketleme Tamamlandı!</h1>
+      <div class="yildizlar" id="eYildiz"></div>
+      <div class="skorBuyuk" id="ePuan">%0</div>
+      <div class="duzey" id="eDuzey"></div>
+      <div class="istatGrid" style="grid-template-columns:1fr 1fr;">
+        <div class="istat"><b id="eDogru">0</b>Doğru Yerleştirme</div>
+        <div class="istat"><b id="eYanlis">0</b>Yanlış Deneme</div>
+      </div>
+      <div style="margin-top:14px;">
+        <button class="btn" onclick="modalKapat('etiketSonuc');etiketBaslat();">🔄 Tekrar Oyna</button>
+        <button class="btn gri" onclick="modalKapat('etiketSonuc');secimEkrani();">♻️ Seçim Ekranı</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ YARDIM ============ -->
+  <div class="modalArka" id="yardimModal">
+    <div class="cam modal" style="text-align:left;">
+      <h1 style="font-size:24px;text-align:center;">❓ Nasıl Oynanır?</h1>
+      <ul style="margin:14px 0 0 18px;font-size:14px;line-height:1.85;">
+        <li>Önce doğru model birkaç saniye gösterilir — dikkatle incele.</li>
+        <li>Model kaybolunca kartları sürükle, oklarla bağla.</li>
+        <li>Kolay Bağlama açıkken bir kart seçince olası hedefler parlar.</li>
+        <li>Unuttuysan "Modeli Tekrar Göster" (küçük puan cezası).</li>
+        <li>"Değerlendir" ile puanını ve bilimsel modelle karşılaştırmayı gör.</li>
+      </ul>
+      <div style="text-align:center;"><button class="btn" style="margin-top:14px;" onclick="modalKapat('yardimModal')">Anladım</button></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* =======================================================================
+   AZOT DÖNGÜSÜ HAFIZA MODELİ
+   Demo göster → gizle → hafızadan yeniden kur → değerlendir
+   Tek dosya, harici kütüphane/görsel yok, çevrimdışı.
+   ======================================================================= */
+
+/* ---- Kart meta verisi ---- */
+const CARDS = {
+  n2:{ad:"Atmosferik Azot N₂",renk:"#5a8fe6"},
+  fiks:{ad:"Azot Bağlama",renk:"#7d6fe0"},
+  nh4:{ad:"Amonyum NH₄⁺",renk:"#e0954a"},
+  no2:{ad:"Nitrit NO₂⁻",renk:"#4aa3d0"},
+  no3:{ad:"Nitrat NO₃⁻",renk:"#3a8fb0"},
+  bitki:{ad:"Bitki",renk:"#5fae5f"},
+  otcul:{ad:"Otçul",renk:"#c0954a"},
+  etcil:{ad:"Etçil",renk:"#b05a5a"},
+  ayristirici:{ad:"Ayrıştırıcılar",renk:"#a06fb0"},
+  denitri:{ad:"Denitrifikasyon",renk:"#8f7be0"},
+  nodul:{ad:"Baklagil Kök Nodülü",renk:"#4caf75"},
+  bakteri:{ad:"Azot Bağlayıcı Bakteri",renk:"#3fb98c"},
+  olu:{ad:"Ölü Organik Madde",renk:"#9a7b5a"},
+  amonifikasyon:{ad:"Amonifikasyon",renk:"#c07ab0"},
+  nitrifikasyon:{ad:"Nitrifikasyon",renk:"#6fb0c0"},
+  donus:{ad:"Atmosfere Dönüş",renk:"#6a8fd0"},
+};
+/* ---- Demo yerleşim (% canvas) ---- */
+const LAYOUT = {
+  n2:[44,4], fiks:[68,12], bakteri:[70,11], nodul:[88,20], nh4:[80,32], nitrifikasyon:[82,44],
+  no2:[80,55], no3:[60,72], denitri:[40,40], donus:[44,26],
+  bitki:[40,60], otcul:[20,58], etcil:[9,42], olu:[58,84], ayristirici:[34,82], amonifikasyon:[14,66],
+};
+
+/* ---- Yanlış bağlantılar (genel) ---- */
+const HATALAR = {
+  "n2>bitki":"Bitkiler atmosferik N₂'yi doğrudan kullanamaz; azot önce kullanılabilir bileşiklere dönüşmeli.",
+  "bitki>n2":"Bitkiler aldıkları azotu doğrudan atmosfere N₂ olarak vermez.",
+  "no3>no2":"Nitrifikasyon genelde amonyum → nitrit → nitrat yönündedir.",
+  "no2>nh4":"Akış amonyumdan nitrite doğrudur; nitrit amonyağa geri dönmez.",
+  "etcil>bitki":"Etçil hayvan bitkiye dönüşmez.",
+  "denitri>bitki":"Denitrifikasyon azotu atmosfere döndürür, bitkiye değil.",
+  "n2>otcul":"Otçullar azotu N₂ gazından doğrudan alamaz.",
+  "no3>nh4":"Nitrat doğrudan amonyuma dönmez.",
+};
+
+/* ---- Seviyeler ---- */
+const LEVELS = [
+  { /* SEVİYE 1 */
+    sure:5,
+    cards:["n2","fiks","nh4","no2","no3","bitki","otcul","etcil","ayristirici","denitri"],
+    conns:[["n2","fiks"],["fiks","nh4"],["nh4","no2"],["no2","no3"],["no3","bitki"],
+           ["bitki","otcul"],["otcul","etcil"],["etcil","ayristirici"],["bitki","ayristirici"],
+           ["ayristirici","nh4"],["no3","denitri"],["denitri","n2"]],
+    alts:[],
+    surecler:[
+      {ad:"Azot bağlama",pairs:["n2>fiks","fiks>nh4"]},
+      {ad:"Nitrifikasyon",pairs:["nh4>no2","no2>no3"]},
+      {ad:"Besin zinciri",pairs:["no3>bitki","bitki>otcul","otcul>etcil"]},
+      {ad:"Ayrışma & denitrifikasyon",pairs:["ayristirici>nh4","no3>denitri","denitri>n2"]},
+    ],
+  },
+  { /* SEVİYE 2 */
+    sure:7,
+    cards:["n2","bakteri","nodul","nh4","no2","no3","bitki","otcul","etcil","olu","ayristirici","amonifikasyon","denitri"],
+    conns:[["n2","bakteri"],["nodul","bakteri"],["bakteri","nh4"],["nh4","no2"],["no2","no3"],["no3","bitki"],
+           ["bitki","otcul"],["otcul","etcil"],["bitki","olu"],["otcul","olu"],["etcil","olu"],
+           ["olu","ayristirici"],["ayristirici","amonifikasyon"],["amonifikasyon","nh4"],["no3","denitri"],["denitri","n2"]],
+    alts:[["bakteri","nodul"]],
+    surecler:[
+      {ad:"Azot bağlama",pairs:["n2>bakteri","bakteri>nh4"]},
+      {ad:"Nitrifikasyon",pairs:["nh4>no2","no2>no3"]},
+      {ad:"Besin zinciri",pairs:["no3>bitki","bitki>otcul","otcul>etcil"]},
+      {ad:"Ayrışma & denitrifikasyon",pairs:["olu>ayristirici","ayristirici>amonifikasyon","amonifikasyon>nh4","no3>denitri","denitri>n2"]},
+    ],
+  },
+  { /* SEVİYE 3 */
+    sure:10,
+    cards:["n2","bakteri","nodul","nh4","no2","no3","nitrifikasyon","bitki","otcul","etcil","olu","ayristirici","amonifikasyon","denitri","donus"],
+    conns:[["n2","bakteri"],["nodul","bakteri"],["bakteri","nh4"],["nh4","no2"],["no2","no3"],
+           ["nh4","nitrifikasyon"],["nitrifikasyon","no2"],["nitrifikasyon","no3"],["no3","bitki"],
+           ["bitki","otcul"],["otcul","etcil"],["bitki","olu"],["otcul","olu"],["etcil","olu"],
+           ["olu","ayristirici"],["ayristirici","amonifikasyon"],["amonifikasyon","nh4"],
+           ["no3","denitri"],["denitri","donus"],["donus","n2"]],
+    alts:[["bakteri","nodul"],["ayristirici","nh4"]],
+    surecler:[
+      {ad:"Azot bağlama",pairs:["n2>bakteri","bakteri>nh4"]},
+      {ad:"Nitrifikasyon",pairs:["nh4>no2","no2>no3"]},
+      {ad:"Besin zinciri",pairs:["no3>bitki","bitki>otcul","otcul>etcil"]},
+      {ad:"Ayrışma & denitrifikasyon",pairs:["olu>ayristirici","ayristirici>amonifikasyon","no3>denitri","denitri>donus","donus>n2"]},
+    ],
+  },
+];
+
+/* ---- Durum ---- */
+let seviye=0, LEVEL=LEVELS[0];
+let yerlesik={}, arrows=[], okSayac=0;
+let mod="ok", secStart=null, kolay=true;
+let kilit=false, ceza=0;
+let undoStack=[], redoStack=[];
+const NS="http://www.w3.org/2000/svg";
+const OKRENK=["#19b6c9","#e0954a","#8f7be0","#43c98f","#e05a5a"];
+
+/* hesaplanan setler */
+let DOGRUSET=new Set(), ALTSET=new Set();
+function setleriKur(){
+  DOGRUSET=new Set(LEVEL.conns.map(c=>c[0]+">"+c[1]));
+  ALTSET=new Set(LEVEL.alts.map(c=>c[0]+">"+c[1]));
+}
+
+/* ===================== GİRİŞ ===================== */
+document.querySelectorAll(".modKart").forEach(k=>k.addEventListener("click",()=>{
+  document.querySelectorAll(".modKart").forEach(x=>x.classList.remove("sec"));
+  k.classList.add("sec"); seviye=+k.dataset.lvl;
+}));
+
+function oyunaBasla(){
+  document.getElementById("giris").classList.remove("aktif");
+  document.getElementById("kur").classList.add("aktif");
+  ZOOM=1; document.getElementById("model-canvas").style.transform="scale(1)"; document.getElementById("zoomVal").textContent="%100";
+  etiketTemizle();                 // önceki etiketleme kalıntılarını sil
+  if(seviye===3){ etiketBaslat(); return; }   // BÖLÜM 4: Etiketleme
+  LEVEL=LEVELS[seviye]; setleriKur(); ceza=0;
+  document.getElementById("rLvl").textContent=seviye+1;
+  document.getElementById("kolayChk").checked = (seviye===0); kolay=(seviye===0);
+  kavramlariCiz();
+  versiyonlariYukle();
+  siluetleriKur();
+  setTimeout(()=>demoGoster(LEVEL.sure,false), 350);
+}
+
+/* ===================== SOL PANEL ===================== */
+function kavramlariCiz(){
+  const liste=document.getElementById("kavramListe"); liste.innerHTML="";
+  LEVEL.cards.forEach(id=>{
+    const k=CARDS[id];
+    const d=document.createElement("div");
+    d.className="kavram"; d.dataset.id=id;
+    d.innerHTML=`<span class="nokta"></span>${k.ad}`;
+    d.style.background=`linear-gradient(135deg,${k.renk},${koyu(k.renk)})`;
+    d.addEventListener("pointerdown",e=>paneldenSurukle(e,id));
+    liste.appendChild(d);
+  });
+}
+function koyu(h){const n=parseInt(h.slice(1),16);let r=Math.max(0,(n>>16)-34),g=Math.max(0,((n>>8)&255)-34),b=Math.max(0,(n&255)-34);return "#"+((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1);}
+
+/* ===================== DEMO ===================== */
+async function demoGoster(sn, tekrar){
+  if(etiketModu) return;
+  kilit=true;
+  canvasTemizle();
+  // doğru modeli kur
+  const canvas=document.getElementById("model-canvas"), cw=canvas.clientWidth, ch=canvas.clientHeight;
+  LEVEL.cards.forEach(id=>{
+    const p=LAYOUT[id]||[40,40];
+    kartYerlestir(id, p[0]/100*cw, p[1]/100*ch, false, true);
+  });
+  LEVEL.conns.forEach(c=>{ okSayac++; arrows.push({id:"a"+okSayac,from:c[0],to:c[1],renk:"#19b6c9",etiket:"",not:""}); });
+  updateArrows();
+  document.getElementById("ok-svg").classList.add("demoGlow");
+  document.querySelectorAll(".yerKart").forEach(e=>e.classList.add("pulse"));
+  // banner + geri sayım
+  const ban=document.getElementById("demoBanner"), say=document.getElementById("demoSay");
+  document.getElementById("demoMsg").textContent="Bilimsel modeli dikkatle incele — birazdan yeniden kuracaksın!";
+  ban.classList.add("gor");
+  for(let i=sn;i>=1;i--){ say.textContent=i; beep(523,0.12); await uyku(1000); }
+  document.getElementById("ok-svg").classList.remove("demoGlow");
+  document.querySelectorAll(".yerKart").forEach(e=>e.classList.remove("pulse"));
+  if(tekrar){
+    // "tekrar göster" — tam temizle, çağıran öğrenci modelini geri yükleyecek
+    canvasTemizle();
+    ban.classList.remove("gor"); kilit=false;
+    return;
+  }
+  // İLK DEMO: bazı kılavuz kartları/okları bırak (seviyeye göre, rastgele)
+  kilavuzBirak();
+  say.textContent="🧩";
+  beep(784,0.25,"triangle");
+  await uyku(1400);
+  ban.classList.remove("gor");
+  kilit=false;
+  modSec("ok");
+  const lvlMsg = seviye===0 ? "Kolay Mod: Daha fazla kılavuz kart bırakıldı."
+              : seviye===1 ? "Orta Mod: Bazı kılavuz kartlar bırakıldı, daha fazlasını tamamlamalısın."
+              : "Zor Mod: Yalnızca birkaç ipucu kaldı. Modeli dikkatle yeniden kur.";
+  bildir(lvlMsg);
+}
+
+/* ===================== KILAVUZ (SCAFFOLDING) ===================== */
+const ONEMLI=["n2","nh4","no3","bitki","ayristirici","denitri"];
+function _kar(a,b){return a+Math.floor(Math.random()*(b-a+1));}
+function _karistir(arr){return arr.map(v=>[Math.random(),v]).sort((x,y)=>x[0]-y[0]).map(p=>p[1]);}
+
+function kilavuzSecimi(){
+  const all=[...LEVEL.cards];
+  let imp=_karistir(all.filter(id=>ONEMLI.includes(id)));
+  let oth=_karistir(all.filter(id=>!ONEMLI.includes(id)));
+  let adet, impHedef;
+  if(seviye===0){ adet=Math.min(all.length-2,_kar(6,7)); impHedef=Math.min(imp.length,Math.max(2,adet-2)); }      // çoğu önemli
+  else if(seviye===1){ adet=_kar(4,5); impHedef=Math.ceil(adet/2); }                                              // karışık
+  else { adet=_kar(2,3); impHedef=Math.min(1,imp.length); }                                                       // çoğu rastgele
+  let sec=imp.slice(0,impHedef);
+  let kalan=_karistir([...oth, ...imp.slice(impHedef)]);
+  while(sec.length<adet && kalan.length) sec.push(kalan.shift());
+  // kolay/orta seviyede başlangıç kartı (N₂) kalsın
+  if(seviye<2 && all.includes("n2") && !sec.includes("n2")) sec[sec.length-1]="n2";
+  return new Set(sec.slice(0,adet));
+}
+function kilavuzBirak(){
+  const guideSet=kilavuzSecimi();
+  // kılavuz olmayan kartları panele geri ver
+  Object.keys(yerlesik).slice().forEach(id=>{
+    if(guideSet.has(id)){ guideLookUygula(id,true); }
+    else{
+      yerlesik[id].el.remove(); delete yerlesik[id];
+      const pk=document.querySelector(`.kavram[data-id="${id}"]`); if(pk) pk.classList.remove("kullanildi");
+    }
+  });
+  // kılavuz okları: yalnızca iki ucu da kılavuz kart olan bağlantılardan seç
+  let aday=LEVEL.conns.filter(c=>guideSet.has(c[0])&&guideSet.has(c[1]));
+  aday=_karistir(aday);
+  const okAdet = seviye===0 ? Math.min(4,aday.length) : seviye===1 ? Math.min(2,aday.length) : Math.min(1,aday.length);
+  const tutSet = new Set(aday.slice(0,okAdet).map(c=>c[0]+">"+c[1]));
+  arrows = arrows.filter(a=>tutSet.has(a.from+">"+a.to));
+  arrows.forEach(a=>a.kilavuz=true);   // faint, onaylanana kadar sayılmaz
+  updateArrows(); rozetGuncelle();
+  document.getElementById("demoMsg").textContent="Bazı kılavuz kartlar ekranda kaldı. Modelin eksik kısımlarını tamamla.";
+}
+function guideLookUygula(id,kilitli){
+  const el=yerlesik[id].el;
+  el.classList.add("kilavuzKart"); if(kilitli) el.classList.add("kilit");
+  yerlesik[id].kilavuz=true;
+  if(!el.querySelector(".kilavuzBadge")){
+    const b=document.createElement("span"); b.className="kilavuzBadge"; b.textContent="Kılavuz"; el.appendChild(b);
+  }
+}
+function kilavuzlariAc(){
+  if(etiketModu) return;
+  const gk=document.querySelectorAll(".yerKart.kilit");
+  if(!gk.length){ bildir("Açılacak kilitli kılavuz kart yok."); return; }
+  pushHistory(); ceza+=3;
+  gk.forEach(e=>e.classList.remove("kilit"));
+  bildir("🔓 Kılavuz kartlar açıldı (−3 puan).");
+}
+function okOnayla(id){
+  const a=arrows.find(x=>x.id===id); if(!a||!a.kilavuz) return;
+  pushHistory(); a.kilavuz=false; updateArrows(); rozetGuncelle();
+  bildir("✅ Ok onaylandı — artık modele dahil.","iyi"); beep(660,0.12);
+}
+function modeliTekrarGoster(){
+  if(etiketModu){ bildir("Bu bölümde model gösterimi yok."); return; }
+  if(kilit) return;
+  ceza+=5; bildir("👁️ Model tekrar gösteriliyor (−5 puan).");
+  // önce öğrenci modelini sakla, demo 3 sn, sonra geri yükle
+  const kayit=snapshot();
+  (async()=>{ await demoGoster(3,true); renderState(kayit); bildir("Devam et — modelini düzenleyebilirsin."); })();
+}
+
+/* ===================== KART YERLEŞTİR ===================== */
+function canvasTemizle(){
+  Object.values(yerlesik).forEach(v=>v.el.remove()); yerlesik={}; arrows=[];
+  document.querySelectorAll(".kavram").forEach(k=>k.classList.remove("kullanildi"));
+  updateArrows(); rozetGuncelle();
+}
+function paneldenSurukle(e,id){
+  if(kilit||yerlesik[id]) return;
+  e.preventDefault();
+  const k=CARDS[id];
+  const hayalet=document.createElement("div");
+  hayalet.className="yerKart"; hayalet.textContent=k.ad;
+  hayalet.style.cssText=`background:linear-gradient(135deg,${k.renk},${koyu(k.renk)});position:fixed;pointer-events:none;z-index:999;opacity:.85;`;
+  document.body.appendChild(hayalet);
+  const canvas=document.getElementById("model-canvas");
+  const tasi=ev=>{hayalet.style.left=(ev.clientX-105)+"px"; hayalet.style.top=(ev.clientY-28)+"px";};
+  tasi(e);
+  const birak=ev=>{
+    document.removeEventListener("pointermove",tasi); document.removeEventListener("pointerup",birak);
+    hayalet.remove();
+    const r=canvas.getBoundingClientRect();
+    if(ev.clientX>=r.left&&ev.clientX<=r.right&&ev.clientY>=r.top&&ev.clientY<=r.bottom){
+      pushHistory(); kartYerlestir(id, (ev.clientX-r.left)/ZOOM-105, (ev.clientY-r.top)/ZOOM-28, true);
+    }
+  };
+  document.addEventListener("pointermove",tasi); document.addEventListener("pointerup",birak);
+}
+function kartYerlestir(id,x,y,anim,demo){
+  const canvas=document.getElementById("model-canvas"); const cw=canvas.clientWidth, ch=canvas.clientHeight;
+  if(!demo){ let d=0; while(d<12&&cakismaVar(x,y)){x+=28;y+=22;if(x>cw-230)x=24;d++;} }
+  x=Math.max(0,Math.min(x,cw-214)); y=Math.max(0,Math.min(y,ch-60));
+  const k=CARDS[id];
+  const el=document.createElement("div");
+  el.className="yerKart"+(anim?" kondu":""); el.dataset.id=id; el.textContent=k.ad;
+  el.style.background=`linear-gradient(135deg,${k.renk},${koyu(k.renk)})`;
+  el.style.left=x+"px"; el.style.top=y+"px";
+  const s=document.createElement("span"); s.className="sil"; s.textContent="×";
+  s.addEventListener("click",ev=>{ev.stopPropagation();kartiSil(id);});
+  el.appendChild(s);
+  el.addEventListener("pointerdown",e=>kartTut(e,el));
+  el.addEventListener("click",e=>kartTikla(e,el));
+  canvas.appendChild(el);
+  yerlesik[id]={el:el};
+  const pk=document.querySelector(`.kavram[data-id="${id}"]`); if(pk) pk.classList.add("kullanildi");
+  if(anim) setTimeout(()=>el.classList.remove("kondu"),400);
+  rozetGuncelle();
+}
+function cakismaVar(x,y){for(const v of Object.values(yerlesik)){const ex=parseFloat(v.el.style.left),ey=parseFloat(v.el.style.top);if(Math.abs(ex-x)<150&&Math.abs(ey-y)<56)return true;}return false;}
+function kartiSil(id){ if(kilit)return; pushHistory(); yerlesik[id].el.remove(); delete yerlesik[id];
+  arrows=arrows.filter(a=>a.from!==id&&a.to!==id);
+  const pk=document.querySelector(`.kavram[data-id="${id}"]`); if(pk)pk.classList.remove("kullanildi");
+  updateArrows(); rozetGuncelle(); bildir("Kart silindi."); }
+
+/* ===================== HAYALET SİLÜET ===================== */
+function siluetleriKur(){
+  document.querySelectorAll(".siluet").forEach(s=>s.remove());
+  const canvas=document.getElementById("model-canvas"), cw=canvas.clientWidth, ch=canvas.clientHeight;
+  LEVEL.cards.forEach(id=>{
+    const p=LAYOUT[id]||[40,40];
+    const d=document.createElement("div"); d.className="siluet";
+    d.style.left=(p[0]/100*cw)+"px"; d.style.top=(p[1]/100*ch)+"px";
+    canvas.appendChild(d);
+  });
+}
+function siluetDegis(){ const g=document.getElementById("ghostChk").checked;
+  document.querySelectorAll(".siluet").forEach(s=>s.classList.toggle("gor",g)); }
+
+/* ===================== KART TAŞIMA ===================== */
+let tasindi=false, dragHist=false;
+function kartTut(e,el){
+  if(mod!=="tasi"||kilit) return;
+  if(el.classList.contains("kilit")){ bildir("Kilitli kılavuz kart. 'Kılavuzları Aç' ile açabilirsin."); return; }
+  e.preventDefault(); e.stopPropagation();
+  tasindi=false; dragHist=false;
+  const canvas=document.getElementById("model-canvas"), r=canvas.getBoundingClientRect();
+  const sx=e.clientX, sy=e.clientY, bx=parseFloat(el.style.left), by=parseFloat(el.style.top);
+  const tasi=ev=>{ if(Math.abs(ev.clientX-sx)>3||Math.abs(ev.clientY-sy)>3){if(!dragHist){pushHistory();dragHist=true;}tasindi=true;}
+    let nx=bx+(ev.clientX-sx)/ZOOM, ny=by+(ev.clientY-sy)/ZOOM;
+    nx=Math.max(0,Math.min(nx,canvas.clientWidth-el.offsetWidth)); ny=Math.max(0,Math.min(ny,canvas.clientHeight-el.offsetHeight));
+    el.style.left=nx+"px"; el.style.top=ny+"px"; updateArrows(); };
+  const birak=()=>{document.removeEventListener("pointermove",tasi);document.removeEventListener("pointerup",birak);};
+  document.addEventListener("pointermove",tasi); document.addEventListener("pointerup",birak);
+}
+
+/* ===================== OK MODU ===================== */
+function kartTikla(e,el){
+  if(tasindi){tasindi=false;return;}
+  if(mod!=="ok"||kilit) return;
+  const id=el.dataset.id;
+  if(!secStart){
+    secStart=id; el.classList.add("sec");
+    if(kolay) hedefleriVurgula(id);
+    bildir("Hedef kartı seçin.");
+  } else if(secStart===id){
+    el.classList.remove("sec"); secStart=null; vurguTemizle(); bildir("Başlangıç kartını seçin.");
+  } else {
+    okEkle(secStart,id);
+    const b=document.querySelector(`.yerKart[data-id="${secStart}"]`); if(b)b.classList.remove("sec");
+    secStart=null; vurguTemizle();
+  }
+}
+function hedefleriVurgula(src){
+  vurguTemizle();
+  for(const id in yerlesik){
+    if(id===src) continue;
+    if(DOGRUSET.has(src+">"+id)||ALTSET.has(src+">"+id)) yerlesik[id].el.classList.add("hedefVurgu");
+  }
+}
+function vurguTemizle(){ document.querySelectorAll(".yerKart.hedefVurgu").forEach(e=>e.classList.remove("hedefVurgu")); }
+
+function okEkle(from,to){
+  const mevcut=arrows.find(a=>a.from===from&&a.to===to);
+  if(mevcut){ if(mevcut.kilavuz){ okOnayla(mevcut.id); } else { bildir("⚠️ Bu bağlantı zaten var."); } return; }
+  pushHistory();
+  okSayac++; arrows.push({id:"a"+okSayac,from,to,renk:OKRENK[0],etiket:"",not:""});
+  updateArrows(); rozetGuncelle();
+  // anlık mikro-dönüt
+  const key=from+">"+to;
+  const hedef=yerlesik[to].el;
+  if(DOGRUSET.has(key)||ALTSET.has(key)){ hedef.classList.add("iyiFlash"); setTimeout(()=>hedef.classList.remove("iyiFlash"),800); bildir("✅ İyi bilimsel bağlantı!","iyi"); beep(660,0.1); }
+  else if(HATALAR[key]){ hedef.classList.add("kotuFlash"); setTimeout(()=>hedef.classList.remove("kotuFlash"),800); bildir("⚠️ "+HATALAR[key],"kotu"); beep(220,0.18,"sawtooth"); }
+  else bildir("Ok eklendi.");
+}
+
+function updateArrows(){
+  const svg=document.getElementById("ok-svg"), canvas=document.getElementById("model-canvas");
+  [...svg.querySelectorAll("path.govde,text.etk,g.onayG")].forEach(p=>p.remove());
+  const cR=canvas.getBoundingClientRect();
+  arrows.forEach(a=>{
+    const A=yerlesik[a.from], B=yerlesik[a.to]; if(!A||!B) return;
+    const ra=A.el.getBoundingClientRect(), rb=B.el.getBoundingClientRect();
+    let x1=(ra.left+ra.width/2-cR.left)/ZOOM, y1=(ra.top+ra.height/2-cR.top)/ZOOM;
+    let x2=(rb.left+rb.width/2-cR.left)/ZOOM, y2=(rb.top+rb.height/2-cR.top)/ZOOM;
+    const dx=x2-x1, dy=y2-y1, len=Math.hypot(dx,dy)||1, kis=66;
+    const ex=x2-dx/len*kis, ey=y2-dy/len*kis;
+    const mx=(x1+ex)/2, my=(y1+ey)/2, off=Math.min(46,len*0.18);
+    const cx=mx-dy/len*off, cy=my+dx/len*off;
+    const path=document.createElementNS(NS,"path");
+    path.setAttribute("class","govde");
+    path.setAttribute("d",`M ${x1} ${y1} Q ${cx} ${cy} ${ex} ${ey}`);
+    path.setAttribute("fill","none"); path.setAttribute("stroke-linecap","round");
+    path.setAttribute("marker-end","url(#ah)");
+    if(a.kilavuz){
+      // soluk kılavuz ok (onaylanana kadar sayılmaz)
+      path.setAttribute("stroke","#9bc4e8"); path.setAttribute("stroke-width","5");
+      path.setAttribute("stroke-dasharray","4 9"); path.setAttribute("opacity","0.85");
+    } else {
+      path.setAttribute("stroke",a.renk); path.setAttribute("stroke-width","6"); path.setAttribute("stroke-dasharray","10 6");
+      const anim=document.createElementNS(NS,"animate");
+      anim.setAttribute("attributeName","stroke-dashoffset");anim.setAttribute("from","32");anim.setAttribute("to","0");
+      anim.setAttribute("dur","0.9s");anim.setAttribute("repeatCount","indefinite"); path.appendChild(anim);
+    }
+    path.addEventListener("click",ev=>{ ev.stopPropagation(); if(kilit)return;
+      if(a.kilavuz){ okOnayla(a.id); return; }
+      if(mod==="sil")okSil(a.id); else okMenuAc(a.id,ev.clientX,ev.clientY); });
+    path.addEventListener("mouseenter",()=>{if(mod==="sil"&&!a.kilavuz)path.setAttribute("stroke","#e05a5a");});
+    path.addEventListener("mouseleave",()=>{ if(!a.kilavuz)path.setAttribute("stroke",a.renk); });
+    svg.appendChild(path);
+    // kılavuz ok için "Onayla" rozeti
+    if(a.kilavuz){
+      const g=document.createElementNS(NS,"g"); g.setAttribute("class","onayG"); g.style.cursor="pointer";
+      const c2=document.createElementNS(NS,"circle"); c2.setAttribute("cx",cx);c2.setAttribute("cy",cy);c2.setAttribute("r",15);
+      c2.setAttribute("fill","#eaf4ff");c2.setAttribute("stroke","#4aa3f0");c2.setAttribute("stroke-width","2.5");
+      const t=document.createElementNS(NS,"text"); t.setAttribute("x",cx);t.setAttribute("y",cy+6);t.setAttribute("text-anchor","middle");
+      t.setAttribute("font-size","18");t.setAttribute("fill","#2a7bd0");t.setAttribute("font-weight","800");t.textContent="✓";
+      g.appendChild(c2);g.appendChild(t);
+      g.addEventListener("click",ev=>{ev.stopPropagation();okOnayla(a.id);});
+      svg.appendChild(g);
+    }
+  });
+}
+window.addEventListener("resize",()=>{updateArrows();});
+
+/* ok menüsü */
+function okMenuAc(id,cx,cy){
+  const a=arrows.find(x=>x.id===id); if(!a)return;
+  const canvas=document.getElementById("model-canvas"), cR=canvas.getBoundingClientRect();
+  const m=document.getElementById("okMenu"); m.innerHTML="";
+  const ekle=(y,fn)=>{const b=document.createElement("button");b.textContent=y;b.onclick=()=>{fn();m.style.display="none";};m.appendChild(b);};
+  ekle("🗑️ Oku Sil",()=>okSil(id));
+  ekle("🔁 Yönü Çevir",()=>{pushHistory();const t=a.from;a.from=a.to;a.to=t;updateArrows();bildir("Yön çevrildi.");});
+  ekle("🎨 Renk",()=>{pushHistory();const i=OKRENK.indexOf(a.renk);a.renk=OKRENK[(i+1)%OKRENK.length];updateArrows();});
+  m.style.left=Math.min((cx-cR.left)/ZOOM,canvas.clientWidth-170)+"px"; m.style.top=((cy-cR.top)/ZOOM)+"px"; m.style.display="flex";
+}
+function okSil(id){pushHistory();arrows=arrows.filter(a=>a.id!==id);updateArrows();rozetGuncelle();bildir("🗑️ Ok silindi.");}
+document.addEventListener("click",e=>{const m=document.getElementById("okMenu");if(m&&!m.contains(e.target))m.style.display="none";});
+
+/* ===================== MODLAR ===================== */
+function modSec(m){
+  if(kilit) return;
+  mod=m; secStart=null; vurguTemizle();
+  document.querySelectorAll(".yerKart").forEach(k=>k.classList.remove("sec"));
+  document.getElementById("btnOk").classList.toggle("aktifMod",m==="ok");
+  document.getElementById("btnTasi").classList.toggle("aktifMod",m==="tasi");
+  document.getElementById("btnSil").classList.toggle("aktifMod",m==="sil");
+  document.getElementById("modRozet").textContent="Mod: "+({tasi:"Kart Taşı",ok:"Ok Çiz",sil:"Ok Sil"}[m]);
+}
+function kolayDegis(){ kolay=document.getElementById("kolayChk").checked; vurguTemizle(); if(secStart&&kolay)hedefleriVurgula(secStart); }
+
+/* ===================== GERİ / İLERİ ===================== */
+function snapshot(){const cards={};for(const id in yerlesik){const el=yerlesik[id].el;
+  cards[id]={x:parseFloat(el.style.left),y:parseFloat(el.style.top),kilavuz:yerlesik[id].kilavuz?1:0,kilit:el.classList.contains("kilit")?1:0};}
+  return JSON.stringify({cards,arrows});}
+function renderState(str){
+  const st=JSON.parse(str);
+  Object.values(yerlesik).forEach(v=>v.el.remove()); yerlesik={};
+  document.querySelectorAll(".kavram").forEach(k=>k.classList.remove("kullanildi"));
+  for(const id in st.cards){ kartYerlestir(id, st.cards[id].x, st.cards[id].y, false);
+    if(st.cards[id].kilavuz) guideLookUygula(id, !!st.cards[id].kilit); }
+  arrows=JSON.parse(JSON.stringify(st.arrows));
+  okSayac=arrows.reduce((m,a)=>Math.max(m,parseInt(a.id.replace(/\D/g,""))||0),0);
+  updateArrows(); rozetGuncelle();
+}
+function pushHistory(){undoStack.push(snapshot());if(undoStack.length>60)undoStack.shift();redoStack=[];undoRedoButon();}
+function undo(){if(kilit)return;if(!undoStack.length){bildir("Geri alınacak yok.");return;}redoStack.push(snapshot());renderState(undoStack.pop());undoRedoButon();bildir("↩️ Geri alındı.");}
+function redo(){if(kilit)return;if(!redoStack.length){bildir("İleri alınacak yok.");return;}undoStack.push(snapshot());renderState(redoStack.pop());undoRedoButon();bildir("↪️ İleri.");}
+function undoRedoButon(){document.getElementById("btnUndo").disabled=!undoStack.length;document.getElementById("btnRedo").disabled=!redoStack.length;}
+
+/* ===================== SIFIRLA ===================== */
+function herseyiSifirla(){if(etiketModu){if(confirm("Etiketleri sıfırla?"))etiketBaslat();return;}if(kilit)return;if(!confirm("Model sıfırlansın mı?"))return;pushHistory();canvasTemizle();bildir("Sıfırlandı.");}
+
+/* ===================== VERSİYON ===================== */
+function ileriAcKapa(){document.getElementById("ileriArac").classList.toggle("gor");}
+function verAnahtar(){return "azot_hafiza_v1_lvl"+seviye;}
+function verOku(){try{return JSON.parse(localStorage.getItem(verAnahtar()))||[];}catch(e){return[];}}
+function verYaz(a){localStorage.setItem(verAnahtar(),JSON.stringify(a));}
+function versiyonlariYukle(){const s=document.getElementById("verSelect");s.innerHTML="";const a=verOku();
+  if(!a.length){const o=document.createElement("option");o.textContent="(kayıt yok)";o.value="";s.appendChild(o);return;}
+  a.forEach((v,i)=>{const o=document.createElement("option");o.value=i;o.textContent=v.ad;s.appendChild(o);});}
+function versiyonKaydet(){const ad=prompt("Versiyon adı:","Model "+(verOku().length+1));if(!ad)return;const a=verOku();a.push({ad:ad.trim(),state:snapshot()});verYaz(a);versiyonlariYukle();bildir("💾 Kaydedildi.");}
+function versiyonAc(){const i=document.getElementById("verSelect").value;if(i==="")return;pushHistory();renderState(verOku()[i].state);bildir("📂 Açıldı.");}
+function versiyonSil(){const i=document.getElementById("verSelect").value;if(i==="")return;if(!confirm("Silinsin mi?"))return;const a=verOku();a.splice(i,1);verYaz(a);versiyonlariYukle();}
+
+/* ===================== İPUCU ===================== */
+function ipucuVer(){
+  if(etiketModu){ etiketIpucu(); return; }
+  const set=okSet(); const ip=[];
+  for(const key in HATALAR){ if(set.has(key)){ ip.push(HATALAR[key]); break; } }
+  LEVEL.surecler.forEach(s=>{ if(!s.pairs.every(p=>set.has(p))) ip.push(s.ad+" sürecini tamamla: "+s.pairs.map(p=>{const [f,t]=p.split(">");return AD(f)+"→"+AD(t);}).join(", ")); });
+  if(Object.keys(yerlesik).length<LEVEL.cards.length) ip.push("Henüz tüm kartları yerleştirmedin.");
+  bildir("💡 "+(ip.length?ip[0]:"Modelin güçlü görünüyor, değerlendirmeyi dene!"));
+}
+function AD(id){return CARDS[id]?CARDS[id].ad:id;}
+
+/* ===================== SES ===================== */
+let actx;
+function beep(f=600,d=0.12,t="sine"){try{if(!actx)actx=new(window.AudioContext||window.webkitAudioContext)();const o=actx.createOscillator(),g=actx.createGain();o.type=t;o.frequency.value=f;o.connect(g);g.connect(actx.destination);g.gain.setValueAtTime(0.18,actx.currentTime);g.gain.exponentialRampToValueAtTime(0.001,actx.currentTime+d);o.start();o.stop(actx.currentTime+d);}catch(e){}}
+const uyku=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* ===================== DEĞERLENDİRME ===================== */
+function okSet(){return new Set(arrows.filter(a=>!a.kilavuz).map(a=>a.from+">"+a.to));}
+async function degerlendir(){
+  if(etiketModu){ etiketDegerlendir(); return; }
+  modalKapat("sonucModal"); kilit=true;
+  const ov=document.getElementById("analiz"); ov.classList.add("goster");
+  const adim=document.getElementById("analizAdim"), gs=document.getElementById("geriSay"), tar=document.getElementById("tarayici");
+  gs.textContent=""; tar.style.display="block";
+  for(const a of ["Model taranıyor...","Kavramlar kontrol ediliyor...","Ok yönleri analiz ediliyor...","Bilimsel bağlantılar karşılaştırılıyor...","Doğruluk hesaplanıyor..."]){adim.textContent=a;beep(520,0.07);await uyku(600);}
+  tar.style.display="none"; adim.textContent="";
+  for(let i=5;i>=1;i--){gs.textContent=i;beep(440+(5-i)*90,0.13);await uyku(650);}
+  gs.textContent=""; beep(880,0.25,"triangle");
+  ov.classList.remove("goster");
+  sonucHesapla();
+}
+function sonucHesapla(){
+  const set=okSet();
+  let dogruSayi=0; set.forEach(s=>{if(DOGRUSET.has(s)||ALTSET.has(s))dogruSayi++;});
+  const toplamDogru=LEVEL.conns.length, eksik=Math.max(0,toplamDogru-dogruSayi);
+  let hataListe=[]; set.forEach(s=>{if(HATALAR[s])hataListe.push(HATALAR[s]);});
+  const hataSayi=hataListe.length, kavramSayi=Object.keys(yerlesik).length;
+
+  const pKart=Math.min(25,Math.round(kavramSayi/LEVEL.cards.length*25));
+  const pOk=Math.round(Math.min(dogruSayi,toplamDogru)/toplamDogru*40);
+  let surecTamam=0; LEVEL.surecler.forEach(s=>{if(s.pairs.every(p=>set.has(p)))surecTamam++;});
+  const pSurec=Math.round(surecTamam/LEVEL.surecler.length*25);
+  const pHata=Math.max(0,10-hataSayi*5);
+  let toplam=Math.max(0,Math.min(100,pKart+pOk+pSurec+pHata-ceza));
+  const benzer=Math.max(0,Math.round((dogruSayi/toplamDogru*0.6+surecTamam/LEVEL.surecler.length*0.4)*100)-hataSayi*4);
+
+  let duzey,renkD,yild;
+  if(toplam>=90){duzey="🏆 Uzman Model";renkD="#2a9d5a";yild="⭐⭐⭐";}
+  else if(toplam>=75){duzey="💪 Güçlü Model";renkD="#3a8fb0";yild="⭐⭐";}
+  else if(toplam>=50){duzey="🔧 Geliştirilebilir";renkD="#e0954a";yild="⭐";}
+  else{duzey="🔁 Tekrar Dene";renkD="#d05a5a";yild="—";}
+
+  let donut=[];
+  LEVEL.surecler.forEach(s=>{if(s.pairs.every(p=>set.has(p)))donut.push({t:"iyi",m:`<b>${s.ad}</b> süreci doğru kurulmuş.`});});
+  hataListe.forEach(m=>donut.push({t:"kotu",m:"❌ "+m}));
+  LEVEL.surecler.forEach(s=>{if(!s.pairs.every(p=>set.has(p)))donut.push({t:"uyari",m:`${s.ad} eksik veya hatalı.`});});
+  if(ceza>0) donut.push({t:"uyari",m:`Kullandığın yardımlar için −${ceza} puan düşüldü.`});
+  if(donut.length===0)donut.push({t:"uyari",m:"Daha fazla bağlantı kur."});
+
+  document.getElementById("sYildiz").textContent=yild;
+  document.getElementById("sDuzey").textContent=duzey; document.getElementById("sDuzey").style.color=renkD;
+  document.getElementById("sDogru").textContent=dogruSayi;
+  document.getElementById("sEksik").textContent=eksik;
+  document.getElementById("sHata").textContent=hataSayi;
+  document.getElementById("sKavram").textContent=kavramSayi+"/"+LEVEL.cards.length;
+  document.getElementById("sSurec").textContent=surecTamam+"/"+LEVEL.surecler.length;
+  document.getElementById("sToplam").textContent=toplam;
+  document.getElementById("sBenzer").textContent="%"+benzer;
+  const dl=document.getElementById("sDonut");dl.innerHTML="";
+  donut.slice(0,8).forEach(d=>{const e=document.createElement("div");e.className="d "+d.t;e.innerHTML=d.m;dl.appendChild(e);});
+  let ko="",kb=""; set.forEach(s=>{const[f,t]=s.split(">");ko+=`${AD(f)} → ${AD(t)}<br>`;}); LEVEL.conns.forEach(c=>kb+=`${AD(c[0])} → ${AD(c[1])}<br>`);
+  document.getElementById("kiyasOgr").innerHTML=ko||"(bağlantı yok)"; document.getElementById("kiyasBilim").innerHTML=kb;
+
+  document.getElementById("sonucModal").classList.add("goster");
+  const pEl=document.getElementById("sPuan");let cur=0;document.getElementById("sBar").style.width="0";
+  const it=setInterval(()=>{cur+=Math.max(1,Math.round(toplam/30));if(cur>=toplam){cur=toplam;clearInterval(it);}pEl.textContent="%"+cur;},30);
+  setTimeout(()=>document.getElementById("sBar").style.width=toplam+"%",120);
+  if(toplam>=75) setTimeout(()=>{beep(660,0.1);beep(880,0.15);},300);
+}
+function modeliDuzenle(){kilit=false;modalKapat("sonucModal");modSec("ok");bildir("✏️ Düzenleme moduna dönüldü.");}
+function yenidenBasla(){if(!confirm("Baştan başlansın mı?"))return;kilit=false;modalKapat("sonucModal");ceza=0;canvasTemizle();setTimeout(()=>demoGoster(LEVEL.sure,false),300);}
+function kiyasAcKapa(){const k=document.getElementById("kiyasAlan");k.style.display=k.style.display==="grid"?"none":"grid";}
+
+/* ===================== YARDIM / TOAST / ROZET ===================== */
+function yardimGoster(){document.getElementById("yardimModal").classList.add("goster");}
+function modalKapat(id){document.getElementById(id).classList.remove("goster");}
+function rozetGuncelle(){
+  if(etiketModu){ document.getElementById("rKart").textContent=etiketDogruS+"/"+ETIKETLER.length; document.getElementById("rOk").textContent=etiketYanlisS; return; }
+  document.getElementById("rKart").textContent=Object.keys(yerlesik).length;
+  document.getElementById("rOk").textContent=arrows.filter(a=>!a.kilavuz).length;
+}
+let toastT;
+function bildir(t,tip){const el=document.getElementById("toast");el.textContent=t;el.className="goster"+(tip?" "+tip:"");clearTimeout(toastT);toastT=setTimeout(()=>el.className="",2600);}
+
+/* =======================================================================
+   BÖLÜM 4 — ETİKETLEME BULMACASI
+   Yüklenen görselden ilham alınmış sabit sahne (CSS/emoji ile kodlanmış).
+   Sabit oklar hazır; öğrenci doğru kavramı doğru boş kutuya sürükler.
+   ======================================================================= */
+let etiketModu=false, etiketDogruS=0, etiketYanlisS=0;
+
+/* Boş kutular: doğru cevap id'si + konum (% canvas)
+   Konumlar yüklenen diyagramdaki boş kutuların yerine hizalanmıştır (1680x945 referans).
+   Öğretmen farklı görsel kullanırsa bu x/y değerlerini düzenleyebilir. */
+const ETIKETLER=[
+  {id:"etcil",          ad:"Etçil",                 x:1,  y:27},  // sol üst, tilkinin altı
+  {id:"otcul",          ad:"Otçul",                 x:24, y:40},  // tavşanın altı
+  {id:"bitki",          ad:"Üretici (Bitki)",       x:44, y:7},   // ağacın üstü
+  {id:"n2",             ad:"Atmosferik Azot (N₂)",  x:77, y:6},   // sağ üst, N₂ bölgesi
+  {id:"no3",            ad:"Nitrat (NO₃⁻)",         x:61, y:53},  // kök altı
+  {id:"nh4",            ad:"Amonyak / Amonyum",     x:43, y:72},  // ayrıştırıcı çıkışı
+  {id:"ayristirici",    ad:"Ayrıştırıcılar",        x:14, y:86},  // sol alt, mantar/solucan
+  {id:"denitrifikasyon",ad:"Denitrifikasyon",       x:84, y:72},  // sağ alt
+];
+/* Sahne dekoru (görsel yokken fallback emoji sahnesi) */
+const EDEKOR=[
+  {e:"🦊",x:3, y:11,s:64}, {e:"🐰",x:27,y:26,s:60}, {e:"🌳",x:47,y:14,s:120},
+  {e:"🌱",x:80,y:38,s:90}, {e:"🍄",x:20,y:74,s:48}, {e:"🪱",x:12,y:76,s:42},
+  {e:"🐛",x:27,y:79,s:40}, {e:"🍂",x:60,y:66,s:64}, {e:"🟫",x:88,y:55,s:44},
+];
+/* Sabit (dekoratif) oklar — görsel yokken çizilir; görsel varken görselin okları kullanılır.
+   Yönler biyolojik olarak doğru: tavşan tilkiye besin olduğundan ok tavşan→tilki yönündedir. */
+const EARROWS=[
+  ["bitki","otcul"],["otcul","etcil"],["bitki","ayristirici"],["otcul","ayristirici"],
+  ["etcil","ayristirici"],["ayristirici","nh4"],["nh4","no3"],["no3","bitki"],
+  ["no3","denitrifikasyon"],["denitrifikasyon","n2"],
+];
+
+function etiketTemizle(){
+  const c=document.getElementById("model-canvas");
+  c.classList.remove("etiketMod");
+  c.querySelectorAll(".edekor,.etiketBox,.n2dot").forEach(e=>e.remove());
+  document.querySelectorAll("#ok-svg path.sabit").forEach(p=>p.remove());
+  document.getElementById("etiketBilgi").classList.remove("gor");
+  etiketModu=false;
+}
+
+function etiketBaslat(){
+  etiketTemizle();
+  etiketModu=true; etiketDogruS=0; etiketYanlisS=0; kilit=false;
+  const c=document.getElementById("model-canvas"); c.classList.add("etiketMod");
+  const cr=c.getBoundingClientRect();
+  document.getElementById("rLvl").textContent="4 • Etiketleme";
+  document.getElementById("modRozet").textContent="Mod: Etiketleme";
+  // üst bilgi
+  const bil=document.getElementById("etiketBilgi");
+  const arkaVar = bgVar();
+  c.classList.toggle("bgAktif", arkaVar);
+  bil.textContent = arkaVar ? "Yüklenen diyagramdaki boş kutuları doğru kavramla doldur!" : "Doğru kavramı doğru boş kutuya sürükle!";
+  bil.classList.add("gor");
+  if(!arkaVar){
+    // GÖRSEL YOKSA: kodlanmış emoji sahnesi + N₂ noktaları
+    [[8,6],[16,14],[24,5],[33,12],[40,18],[66,8],[72,16],[80,5],[88,12],[95,18],[58,24],[20,22]].forEach(p=>{
+      const d=document.createElement("div"); d.className="n2dot"; d.innerHTML="•&nbsp;•";
+      d.style.left=p[0]+"%"; d.style.top=p[1]+"%"; c.appendChild(d);
+    });
+    EDEKOR.forEach(o=>{
+      const d=document.createElement("div"); d.className="edekor emoji"; d.textContent=o.e;
+      d.style.left=o.x+"%"; d.style.top=o.y+"%"; d.style.fontSize=o.s+"px"; c.appendChild(d);
+    });
+  }
+  // boş kutular (drop zone) — her durumda
+  ETIKETLER.forEach(b=>{
+    const el=document.createElement("div"); el.className="etiketBox"; el.dataset.id=b.id; el.dataset.ad=b.ad;
+    el.style.left=b.x+"%"; el.style.top=b.y+"%"; el.textContent="";
+    c.appendChild(el);
+  });
+  // sabit oklar yalnızca görsel yokken (görselin kendi okları var)
+  if(!arkaVar) etiketOklariCiz();
+  // sol panele karışık etiket kartları
+  const liste=document.getElementById("kavramListe"); liste.innerHTML="";
+  const karisik=[...ETIKETLER].sort(()=>Math.random()-0.5);
+  karisik.forEach(b=>{
+    const k=CARDS[b.id];
+    const d=document.createElement("div"); d.className="kavram"; d.dataset.id=b.id;
+    d.innerHTML=`<span class="nokta"></span>${b.ad}`;
+    d.style.background=`linear-gradient(135deg,${k?k.renk:"#5a8fe6"},${koyu(k?k.renk:"#5a8fe6")})`;
+    d.addEventListener("pointerdown",e=>etiketSurukle(e,b.id));
+    liste.appendChild(d);
+  });
+  rozetGuncelle();
+  bildir("🏷️ Boş kutuları doğru kavramla doldur!");
+}
+
+function etiketOklariCiz(){
+  const svg=document.getElementById("ok-svg"), c=document.getElementById("model-canvas");
+  const cr=c.getBoundingClientRect();
+  const merkez=id=>{ const el=c.querySelector(`.etiketBox[data-id="${id}"]`); const r=el.getBoundingClientRect();
+    return {x:(r.left+r.width/2-cr.left)/ZOOM, y:(r.top+r.height/2-cr.top)/ZOOM}; };
+  EARROWS.forEach(a=>{
+    const A=merkez(a[0]), B=merkez(a[1]);
+    const dx=B.x-A.x, dy=B.y-A.y, len=Math.hypot(dx,dy)||1, kis=70;
+    const x1=A.x+dx/len*66, y1=A.y+dy/len*34;
+    const ex=B.x-dx/len*kis, ey=B.y-dy/len*kis;
+    const mx=(x1+ex)/2, my=(y1+ey)/2, off=Math.min(34,len*0.14);
+    const cx=mx-dy/len*off, cy=my+dx/len*off;
+    const p=document.createElementNS(NS,"path"); p.setAttribute("class","sabit");
+    p.setAttribute("d",`M ${x1} ${y1} Q ${cx} ${cy} ${ex} ${ey}`);
+    p.setAttribute("stroke-linecap","round"); p.setAttribute("marker-end","url(#ah)");
+    svg.appendChild(p);
+  });
+}
+
+function etiketSurukle(e,id){
+  if(!etiketModu) return;
+  e.preventDefault();
+  const k=CARDS[id], ad=ETIKETLER.find(x=>x.id===id).ad;
+  const hayalet=document.createElement("div"); hayalet.className="kavram";
+  hayalet.innerHTML=ad; hayalet.style.cssText=`position:fixed;pointer-events:none;z-index:999;opacity:.9;color:#fff;padding:14px 16px;border-radius:14px;font-weight:700;font-size:18px;background:linear-gradient(135deg,${k?k.renk:"#5a8fe6"},${koyu(k?k.renk:"#5a8fe6")});box-shadow:0 8px 18px rgba(0,0,0,.3);`;
+  document.body.appendChild(hayalet);
+  const tasi=ev=>{ hayalet.style.left=(ev.clientX-95)+"px"; hayalet.style.top=(ev.clientY-26)+"px"; kutuVurgula(ev.clientX,ev.clientY); };
+  tasi(e);
+  const birak=ev=>{
+    document.removeEventListener("pointermove",tasi); document.removeEventListener("pointerup",birak);
+    hayalet.remove();
+    const box=kutuAltinda(ev.clientX,ev.clientY);
+    document.querySelectorAll(".etiketBox.over").forEach(b=>b.classList.remove("over"));
+    if(box && !box.classList.contains("dogru")) etiketBirak(box,id);
+  };
+  document.addEventListener("pointermove",tasi); document.addEventListener("pointerup",birak);
+}
+function kutuAltinda(x,y){ for(const b of document.querySelectorAll(".etiketBox")){ const r=b.getBoundingClientRect();
+  if(x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom) return b; } return null; }
+function kutuVurgula(x,y){ document.querySelectorAll(".etiketBox").forEach(b=>b.classList.remove("over"));
+  const box=kutuAltinda(x,y); if(box&&!box.classList.contains("dogru")) box.classList.add("over"); }
+
+function etiketBirak(box,id){
+  if(box.dataset.id===id){
+    // DOĞRU
+    box.textContent=box.dataset.ad; box.classList.add("dogru"); box.classList.remove("over");
+    const kart=document.querySelector(`#kavramListe .kavram[data-id="${id}"]`); if(kart) kart.remove();
+    etiketDogruS++; beep(660,0.12); bildir("✅ Doğru!","iyi");
+    if(etiketDogruS>=ETIKETLER.length) setTimeout(etiketBitti,500);
+  } else {
+    // YANLIŞ
+    box.classList.add("yanlisFlash"); setTimeout(()=>box.classList.remove("yanlisFlash"),500);
+    etiketYanlisS++; beep(220,0.18,"sawtooth"); bildir("⚠️ Bu kutu bu kavrama uygun değil, tekrar dene.","kotu");
+  }
+  rozetGuncelle();
+}
+
+function etiketIpucu(){
+  // ilk boş kutuyu bul, doğru kartı parlat
+  const bos=[...document.querySelectorAll(".etiketBox")].find(b=>!b.classList.contains("dogru"));
+  if(!bos){ bildir("Tüm kutular dolu!"); return; }
+  bos.classList.add("over"); setTimeout(()=>bos.classList.remove("over"),1500);
+  const kart=document.querySelector(`#kavramListe .kavram[data-id="${bos.dataset.id}"]`);
+  if(kart){ kart.style.outline="3px solid #ffd76a"; setTimeout(()=>kart.style.outline="",1500); }
+  bildir("💡 Parlayan kutu için, sağda işaretlenen kavramı sürükle.");
+}
+
+function etiketDegerlendir(){ etiketBitti(); }
+
+function etiketBitti(){
+  const toplam=Math.max(0, Math.round(etiketDogruS/ETIKETLER.length*100) - etiketYanlisS*3);
+  let yild,duzey;
+  if(etiketYanlisS===0&&etiketDogruS===ETIKETLER.length){yild="⭐⭐⭐";duzey="🏆 Kusursuz!";}
+  else if(etiketYanlisS<=2){yild="⭐⭐";duzey="💪 Çok iyi!";}
+  else if(etiketYanlisS<=5){yild="⭐";duzey="🔧 Güzel deneme!";}
+  else {yild="—";duzey="🔁 Tekrar dene!";}
+  document.getElementById("eYildiz").textContent=yild;
+  document.getElementById("eDuzey").textContent=duzey;
+  document.getElementById("eDogru").textContent=etiketDogruS+"/"+ETIKETLER.length;
+  document.getElementById("eYanlis").textContent=etiketYanlisS;
+  const pEl=document.getElementById("ePuan"); let cur=0;
+  document.getElementById("etiketSonuc").classList.add("goster");
+  const it=setInterval(()=>{cur+=2;if(cur>=toplam){cur=toplam;clearInterval(it);}pEl.textContent="%"+cur;},25);
+  if(toplam>=70) setTimeout(()=>{beep(660,0.1);beep(880,0.15);},300);
+}
+
+/* seçim ekranına dön */
+function secimEkrani(){ etiketTemizle(); document.getElementById("kur").classList.remove("aktif"); document.getElementById("giris").classList.add("aktif"); }
+window.addEventListener("resize",()=>{ updateArrows(); if(etiketModu){ document.querySelectorAll("#ok-svg path.sabit").forEach(p=>p.remove()); etiketOklariCiz(); } });
+
+/* arka plan görsel sistemi kaldırıldı; etiket mantığı her zaman kodlanmış sahneyi kullanır */
+function bgVar(){ return false; }
+
+/* =======================================================================
+   ZOOM / GÖRÜNÜM
+   #model-canvas transform:scale(ZOOM); tüm koordinat hesapları ZOOM'a bölünür.
+   ======================================================================= */
+let ZOOM=1;
+function zoomUygula(){
+  const c=document.getElementById("model-canvas");
+  c.style.transform="scale("+ZOOM+")";
+  document.getElementById("zoomVal").textContent="%"+Math.round(ZOOM*100);
+  // okları yeni ölçeğe göre yeniden çiz
+  updateArrows();
+  if(etiketModu){ document.querySelectorAll("#ok-svg path.sabit").forEach(p=>p.remove()); etiketOklariCiz(); }
+}
+function zoomDegis(d){ ZOOM=Math.max(0.5,Math.min(1.6, +(ZOOM+d).toFixed(2))); zoomUygula(); }
+function zoomSifirla(){ ZOOM=1; zoomUygula(); bildir("Görünüm sıfırlandı."); }
+
+/* ekosistem sahnesini göster/gizle */
+function sahneDegis(){
+  const ac=document.getElementById("sahneChk").checked;
+  const k=document.getElementById("sahneKat"); if(k) k.classList.toggle("gizli",!ac);
+}
+
+undoRedoButon();
+</script>
+</body>
+</html>
+
+<!--
+  Save this file as index.html and open it in Chrome.
+  (Dosyayı index.html olarak kaydedin ve Chrome'da açın.)
+  İnternet ve dış görsel gerekmez. Tam ekran için F11.
+-->
